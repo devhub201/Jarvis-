@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>J.A.R.V.I.S.</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  background:#000;
+  min-height:100vh;
+  font-family:'Space Grotesk',sans-serif;
+  overflow-x:hidden;
+}
+.wrap{ max-width:480px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; padding:24px 18px; }
+
+.brand-title{ text-align:center; font-size:22px; letter-spacing:6px; color:#eaf6ff; font-weight:600; }
+.brand-title .dot{ color:#39d1ff; }
+.brand-sub{ text-align:center; font-size:10px; letter-spacing:3px; color:#39d1ff; margin-top:4px; font-family:'JetBrains Mono',monospace; }
+
+.orb-wrap{ position:relative; width:220px; height:220px; margin:36px auto 0; }
+.orb-haze{
+  position:absolute; inset:-16px; border-radius:50%;
+  background: radial-gradient(circle, rgba(60,180,230,0.35), transparent 65%);
+  filter: blur(16px); animation: haze 3.2s ease-in-out infinite;
+}
+@keyframes haze{ 0%,100%{ opacity:0.6; transform:scale(1);} 50%{ opacity:0.95; transform:scale(1.08);} }
+.orb-sphere{
+  position:absolute; inset:0; border-radius:50%;
+  background:
+    radial-gradient(circle at 38% 30%, rgba(255,255,255,0.9), rgba(160,230,255,0.5) 18%, transparent 45%),
+    radial-gradient(circle at 55% 60%, rgba(20,140,190,0.85), rgba(6,40,60,0.6) 55%, rgba(0,10,18,0.2) 78%);
+  box-shadow: inset 0 0 40px 10px rgba(120,220,255,0.25), 0 0 60px 10px rgba(57,209,255,0.35);
+  animation: pulse 3.4s ease-in-out infinite;
+}
+@keyframes pulse{ 0%,100%{ transform:scale(1);} 50%{ transform:scale(1.04);} }
+.orb-ring{ position:absolute; inset:6px; border-radius:50%; border:1px solid rgba(120,210,255,0.28); border-top-color:rgba(190,240,255,0.75); animation: rotate 14s linear infinite; }
+@keyframes rotate{ to{ transform:rotate(360deg); } }
+.orb-core{
+  position:absolute; left:50%; top:44%; width:14px; height:14px; border-radius:50%;
+  background:radial-gradient(circle at 40% 35%, #fff, #bdeeff 40%, #4fc9ee 100%);
+  box-shadow:0 0 26px 12px rgba(160,230,255,0.85);
+  transform:translate(-50%,-50%);
+}
+
+.status-text{ text-align:center; margin-top:20px; color:#7d95a5; font-size:13px; }
+.status-text b{ color:#39d1ff; font-weight:500; }
+
+.chat-area{ flex:1; margin-top:24px; display:flex; flex-direction:column; gap:12px; overflow-y:auto; }
+.msg{ max-width:82%; border-radius:14px; padding:11px 14px; font-size:13px; line-height:1.5; }
+.msg.user{ align-self:flex-end; background:rgba(57,209,255,0.1); border:1px solid rgba(57,209,255,0.3); color:#eaf6ff; }
+.msg.jarvis{ align-self:flex-start; background:rgba(7,18,28,0.6); border:1px solid rgba(57,209,255,0.2); color:#cfe4ee; }
+.msg.jarvis .tag{ font-size:9px; letter-spacing:2px; color:#39d1ff; font-family:'JetBrains Mono',monospace; margin-bottom:6px; display:block; }
+
+.input-bar{
+  margin-top:16px; display:flex; align-items:center; gap:10px;
+  border:1px solid rgba(57,209,255,0.3); border-radius:26px; padding:6px 6px 6px 18px;
+}
+.input-bar input{ flex:1; background:transparent; border:none; outline:none; color:#eaf6ff; font-size:13px; font-family:'Space Grotesk',sans-serif; }
+.icon-btn{
+  width:40px; height:40px; border-radius:50%; flex-shrink:0; border:none; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  background: radial-gradient(circle at 35% 30%,#5fe0ff,#0c5f77);
+}
+.icon-btn.mic.listening{ animation: micpulse 1s ease-in-out infinite; }
+@keyframes micpulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(57,209,255,0.6);} 50%{ box-shadow:0 0 0 10px rgba(57,209,255,0);} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand-title">J.A.R.V.I.S.<span class="dot"> ●</span></div>
+  <div class="brand-sub">ONLINE</div>
+
+  <div class="orb-wrap">
+    <div class="orb-haze"></div>
+    <div class="orb-sphere"></div>
+    <div class="orb-ring"></div>
+    <div class="orb-core"></div>
+  </div>
+
+  <div class="status-text" id="statusText">Good evening, <b>Cube</b>. How may I assist you?</div>
+
+  <div class="chat-area" id="chatArea"></div>
+
+  <div class="input-bar">
+    <input type="text" id="textInput" placeholder="Type a message…">
+    <button class="icon-btn mic" id="micBtn">🎤</button>
+    <button class="icon-btn" id="sendBtn">➤</button>
+  </div>
+</div>
+
+<script>
+const chatArea = document.getElementById('chatArea');
+const textInput = document.getElementById('textInput');
+const sendBtn = document.getElementById('sendBtn');
+const micBtn = document.getElementById('micBtn');
+const statusText = document.getElementById('statusText');
+
+function addMessage(text, sender){
+  const div = document.createElement('div');
+  div.className = 'msg ' + sender;
+  if(sender === 'jarvis'){
+    div.innerHTML = '<span class="tag">JARVIS</span>' + text;
+  } else {
+    div.textContent = text;
+  }
+  chatArea.appendChild(div);
+  chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function speak(text){
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.rate = 1.0;
+  utter.pitch = 0.9;
+  speechSynthesis.speak(utter);
+}
+
+function jarvisReply(userText){
+  // Placeholder reply until Gemini API is connected
+  const reply = "Abhi main test mode mein hoon, sir. Gemini API connect hote hi main real jawab dunga.";
+  addMessage(reply, 'jarvis');
+  speak(reply);
+}
+
+function handleSend(){
+  const text = textInput.value.trim();
+  if(!text) return;
+  addMessage(text, 'user');
+  textInput.value = '';
+  jarvisReply(text);
+}
+
+sendBtn.addEventListener('click', handleSend);
+textInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') handleSend(); });
+
+// Voice input using Web Speech API
+let recognition;
+let listening = false;
+
+if('webkitSpeechRecognition' in window || 'SpeechRecognition' in window){
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.lang = 'en-IN';
+
+  recognition.onstart = () => {
+    listening = true;
+    micBtn.classList.add('listening');
+    statusText.innerHTML = '<b>Listening…</b>';
+  };
+
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript;
+    addMessage(transcript, 'user');
+    jarvisReply(transcript);
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    micBtn.classList.remove('listening');
+    statusText.innerHTML = 'Good evening, <b>Cube</b>. How may I assist you?';
+  };
+
+  micBtn.addEventListener('click', () => {
+    if(!listening) recognition.start();
+  });
+} else {
+  micBtn.addEventListener('click', () => {
+    alert('Voice input is not supported in this browser. Try Chrome.');
+  });
+}
+</script>
+</body>
+</html>
